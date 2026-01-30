@@ -6,6 +6,7 @@
 
 set -e
 
+JAVA_HOME=/opt/homebrew/opt/openjdk@17
 VERSION="1.0.0"
 PLUGIN_ID="com.jonbackhaus.specializer"
 OUTPUT_DIR="dist"
