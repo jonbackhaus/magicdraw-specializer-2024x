@@ -11,7 +11,7 @@ MagicDraw Specializer is a Java plugin for MagicDraw/Cameo 2024x that implements
 
 ## Development Setup
 
-- **Java Version:** 11
+- **Java Version:** 17 (OpenJDK 17 at `/opt/homebrew/opt/openjdk@17`)
 - **MagicDraw Installation Path:** `/Applications/MagicDraw 2024xR3` (configured in pom.xml `md.path` property)
 
 ## Architecture
