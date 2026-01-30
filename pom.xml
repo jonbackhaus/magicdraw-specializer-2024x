@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.jonbackhaus</groupId>
+    <artifactId>specializer-plugin</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>MagicDraw Specializer Plugin</name>
+    <description>A MagicDraw/Cameo 2024x plugin for bulk creating specializations of classifier elements</description>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <java.version>11</java.version>
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
+        <md.path>/Applications/MagicDraw 2024xR3</md.path>
+        <md.version>2024.3.0-55-260588bf</md.version>
+    </properties>
+
+    <dependencies>
+        <!-- MagicDraw Core API -->
+        <dependency>
+            <groupId>com.nomagic</groupId>
+            <artifactId>core</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/core-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- MagicDraw UML2 -->
+        <dependency>
+            <groupId>com.nomagic.magicdraw</groupId>
+            <artifactId>uml2</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.magicdraw.uml2-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- MagicDraw Modeling -->
+        <dependency>
+            <groupId>com.nomagic.magicdraw</groupId>
+            <artifactId>modeling</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.magicdraw.modeling-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- MagicDraw Foundation -->
+        <dependency>
+            <groupId>com.nomagic.magicdraw</groupId>
+            <artifactId>foundation</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.magicdraw.foundation-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- Modeler Foundation -->
+        <dependency>
+            <groupId>com.dassault_systemes.modeler</groupId>
+            <artifactId>foundation</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.dassault_systemes.modeler.foundation-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- MagicDraw CE (Core Extensions) -->
+        <dependency>
+            <groupId>com.nomagic.magicdraw</groupId>
+            <artifactId>ce</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.magicdraw.ce-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- CI PL (Project Library) -->
+        <dependency>
+            <groupId>com.nomagic.ci</groupId>
+            <artifactId>pl</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.ci.pl-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- CI Persistence -->
+        <dependency>
+            <groupId>com.nomagic.ci</groupId>
+            <artifactId>persistence</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.ci.persistence-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- CI Core -->
+        <dependency>
+            <groupId>com.nomagic.ci</groupId>
+            <artifactId>ci</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.ci-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- JIDE Action -->
+        <dependency>
+            <groupId>com.jidesoft</groupId>
+            <artifactId>jide-action</artifactId>
+            <version>3.7.15</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/jide-action-3.7.15.jar</systemPath>
+        </dependency>
+
+        <!-- JIDE Common -->
+        <dependency>
+            <groupId>com.jidesoft</groupId>
+            <artifactId>jide-common</artifactId>
+            <version>3.7.15</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/jide-common-3.7.15.jar</systemPath>
+        </dependency>
+
+        <!-- JIDE Dock -->
+        <dependency>
+            <groupId>com.jidesoft</groupId>
+            <artifactId>jide-dock</artifactId>
+            <version>3.7.15</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/jide-dock-3.7.15.jar</systemPath>
+        </dependency>
+
+        <!-- EMF Ecore -->
+        <dependency>
+            <groupId>org.eclipse.emf</groupId>
+            <artifactId>ecore</artifactId>
+            <version>2.38.0</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/org.eclipse.emf.ecore-2.38.0.jar</systemPath>
+        </dependency>
+
+        <!-- EMF Common -->
+        <dependency>
+            <groupId>org.eclipse.emf</groupId>
+            <artifactId>common</artifactId>
+            <version>2.41.0</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/org.eclipse.emf.common-2.41.0.jar</systemPath>
+        </dependency>
+
+        <!-- JMI -->
+        <dependency>
+            <groupId>javax.jmi</groupId>
+            <artifactId>jmi</artifactId>
+            <version>1.0</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/javax.jmi-1.0.jar</systemPath>
+        </dependency>
+
+        <!-- Modeler Foundation UI -->
+        <dependency>
+            <groupId>com.dassault_systemes.modeler</groupId>
+            <artifactId>foundation-ui</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.dassault_systemes.modeler.foundation.ui-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- NoMagic Utils -->
+        <dependency>
+            <groupId>com.nomagic</groupId>
+            <artifactId>utils</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/com.nomagic.utils-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- Common -->
+        <dependency>
+            <groupId>com.nomagic</groupId>
+            <artifactId>common</artifactId>
+            <version>${md.version}</version>
+            <scope>system</scope>
+            <systemPath>${md.path}/lib/common-${md.version}.jar</systemPath>
+        </dependency>
+
+        <!-- SLF4J API for logging -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>2.0.10</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>specializer</finalName>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.11.0</version>
+                <configuration>
+                    <source>${java.version}</source>
+                    <target>${java.version}</target>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.3.0</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

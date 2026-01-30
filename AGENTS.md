@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-MagicDraw Specializer is a Java plugin for MagicDraw/Cameo 2024x that implements a custom wizard to bulk create "specializations" of existing (classifier) elements, with options for target package, recursion, structure, stereotypes, and relationship (default: generalization).
+MagicDraw Specializer is a Java plugin for MagicDraw/Cameo 2024x that implements a custom wizard to bulk create "specializations" of existing (classifier) elements, with options for target package, source recursion (boolean), package structure (preserve vs. flatten), source stereotypes (picker), target stereotypes (picker), relationship (default: generalization), and relationship direction (default: target to source).
 
 ## Build Commands
 
@@ -16,7 +16,30 @@ MagicDraw Specializer is a Java plugin for MagicDraw/Cameo 2024x that implements
 
 ## Architecture
 
-TBD
+```
+src/main/java/com/jonbackhaus/specializer/
+├── SpecializerPlugin.java          # Plugin entry point, registers browser action
+├── actions/
+│   └── SpecializerAction.java      # Browser context action, opens wizard
+├── ui/
+│   ├── SpecializerWizard.java      # Main wizard dialog with navigation
+│   └── WizardPanels.java           # Individual wizard step panels
+└── model/
+    ├── SpecializerConfig.java      # Configuration POJO (source, target, options)
+    └── SpecializerService.java     # Model manipulation logic (creates elements)
+
+src/main/resources/
+└── plugin.xml                       # MagicDraw plugin descriptor
+```
+
+**Key Classes:**
+
+- `SpecializerPlugin`: Entry point extending `Plugin`, registers `BrowserContextAMConfigurator`
+- `SpecializerAction`: MDAction triggered from browser context menu on Package selection
+- `SpecializerWizard`: Multi-step wizard dialog (Source → Target → Stereotypes → Relationship → Preview)
+- `WizardPanels`: Panel implementations for each wizard step
+- `SpecializerConfig`: Configuration POJO holding all wizard settings
+- `SpecializerService`: Performs model manipulation using MagicDraw API (SessionManager, ElementsFactory)
 
 ## Distribution
 

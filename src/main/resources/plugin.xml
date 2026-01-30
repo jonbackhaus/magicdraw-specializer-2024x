@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plugin PUBLIC "-//Dassault Systemes//DTD MagicDraw Plugin Descriptor 1.0//EN"
+        "http://www.3ds.com/dtd/plugin_1_0.dtd">
+<plugin id="com.jonbackhaus.specializer"
+        name="Specializer"
+        version="${project.version}"
+        provider-name="Jon Backhaus"
+        class="com.jonbackhaus.specializer.SpecializerPlugin">
+    <requires>
+        <api version="1.0"/>
+    </requires>
+    <runtime>
+        <library name="specializer.jar"/>
+    </runtime>
+</plugin>
