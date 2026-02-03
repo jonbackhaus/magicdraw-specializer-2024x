@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Main plugin entry point for the MagicDraw Specializer plugin.
- * Registers browser context menu actions for bulk creating specializations.
+ * Registers browser context menu actions for bulk creating elements with Generalization relationships.
  */
 public class SpecializerPlugin extends Plugin {
 

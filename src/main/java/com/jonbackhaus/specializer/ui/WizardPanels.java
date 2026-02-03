@@ -705,7 +705,7 @@ public class WizardPanels {
                     "Existing elements that match will be kept, new elements will be added, " +
                     "and elements that no longer match the source will be removed.\n\n" +
                     "- Refresh: Additions only. New elements will be created, but no existing " +
-                    "elements or relationships will be removed. Use this to add new specializations " +
+                    "elements or relationships will be removed. Use this to add new elements " +
                     "without affecting existing work.\n\n" +
                     "- Overwrite: Replace all existing elements. All elements in the target package " +
                     "will be deleted and recreated from scratch based on the current source."
@@ -763,7 +763,7 @@ public class WizardPanels {
             scrollPane.setBorder(new TitledBorder("Elements to be Created"));
             mainPanel.add(scrollPane, BorderLayout.CENTER);
 
-            add(createHeaderLabel("Review the specializations to be created:"), BorderLayout.NORTH);
+            add(createHeaderLabel("Review the elements to be created:"), BorderLayout.NORTH);
             add(mainPanel, BorderLayout.CENTER);
         }
 
@@ -780,7 +780,7 @@ public class WizardPanels {
             int count = classifiers.size();
             String packageInfo = config.getTargetPackage() != null ? config.getTargetPackage().getName() : "?";
             summaryLabel.setText(String.format(
-                    "<html><b>%d</b> specialization(s) will be created in <b>%s</b></html>",
+                    "<html><b>%d</b> element(s) will be created in <b>%s</b></html>",
                     count, packageInfo
             ));
         }

@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Service class that performs the actual model manipulation for creating specializations.
+ * Service class that performs the actual model manipulation for creating elements with Generalization relationships.
  */
 public class SpecializerService {
 
@@ -47,8 +47,8 @@ public class SpecializerService {
     /**
      * Collects all classifiers from the source packages that match the filter criteria.
      *
-     * @param config the specialization configuration
-     * @return list of classifiers to be specialized
+     * @param config the Specializer configuration
+     * @return list of classifiers to create target elements for
      */
     public List<Classifier> collectSourceClassifiers(SpecializerConfig config) {
         List<Classifier> classifiers = new ArrayList<>();
@@ -98,10 +98,10 @@ public class SpecializerService {
     }
 
     /**
-     * Creates specializations based on the configuration.
+     * Creates target elements with Generalization relationships based on the configuration.
      * Handles SYNC, REFRESH, and OVERWRITE modes appropriately.
      *
-     * @param config the specialization configuration
+     * @param config the Specializer configuration
      * @return the result of the operation
      */
     public SpecializerResult createSpecializations(SpecializerConfig config) {
@@ -116,7 +116,7 @@ public class SpecializerService {
         int failed = 0;
         StringBuilder errors = new StringBuilder();
 
-        SessionManager.getInstance().createSession(project, "Create Specializations");
+        SessionManager.getInstance().createSession(project, "Specializer: Create Elements");
         try {
             // Build package mapping if preserving structure
             Map<Package, Package> packageMapping = new HashMap<>();
@@ -157,13 +157,13 @@ public class SpecializerService {
                         skipped++;
                         LOG.debug("Skipped {} - already exists as {}", source.getName(), existingTarget.getName());
                     } else {
-                        // Create new specialization
-                        createSpecialization(source, config, packageMapping);
+                        // Create new target element with Generalization
+                        createTargetElement(source, config, packageMapping);
                         created++;
                     }
                 } catch (Exception e) {
                     failed++;
-                    LOG.error("Failed to create specialization for {}: {}", source.getName(), e.getMessage(), e);
+                    LOG.error("Failed to create target element for {}: {}", source.getName(), e.getMessage(), e);
                     errors.append("Failed: ").append(source.getName()).append(" - ").append(e.getMessage()).append("\n");
                 }
             }
@@ -184,7 +184,7 @@ public class SpecializerService {
             }
 
             SessionManager.getInstance().closeSession(project);
-            LOG.info("Specialization complete: {} created, {} skipped, {} deleted, {} failed",
+            LOG.info("Specializer complete: {} created, {} skipped, {} deleted, {} failed",
                     created, skipped, deleted, failed);
 
         } catch (Exception e) {
@@ -349,8 +349,8 @@ public class SpecializerService {
         return newPackage;
     }
 
-    private void createSpecialization(Classifier source, SpecializerConfig config,
-                                       Map<Package, Package> packageMapping) throws Exception {
+    private void createTargetElement(Classifier source, SpecializerConfig config,
+                                      Map<Package, Package> packageMapping) throws Exception {
         // Determine target package
         Package targetPackage;
         if (config.getPackageStructure() == SpecializerConfig.PackageStructure.PRESERVE) {
@@ -373,7 +373,7 @@ public class SpecializerService {
             StereotypesHelper.addStereotype(specialized, stereotype);
         }
 
-        LOG.debug("Created specialization of {} in {}", source.getName(), targetPackage.getName());
+        LOG.debug("Created target element for {} in {}", source.getName(), targetPackage.getName());
     }
 
     private Classifier createClassifierOfSameType(Classifier source) {
@@ -517,7 +517,7 @@ public class SpecializerService {
     }
 
     /**
-     * Result of a specialization operation.
+     * Result of a Specializer operation.
      */
     public static class SpecializerResult {
         private final int created;

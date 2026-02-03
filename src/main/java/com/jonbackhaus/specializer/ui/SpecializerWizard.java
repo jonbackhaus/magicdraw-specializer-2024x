@@ -20,12 +20,12 @@ import java.util.List;
 
 /**
  * Main wizard dialog for the Specializer plugin.
- * Provides a multi-step wizard for configuring and executing bulk specialization.
+ * Provides a multi-step wizard for configuring and executing bulk element creation with Generalization relationships.
  */
 public class SpecializerWizard extends JDialog {
 
     private static final Logger LOG = LoggerFactory.getLogger(SpecializerWizard.class);
-    private static final String WIZARD_TITLE = "Create Specializations";
+    private static final String WIZARD_TITLE = "Specializer";
 
     private final Project project;
     private final SpecializerConfig config;
@@ -227,11 +227,11 @@ public class SpecializerWizard extends JDialog {
             updateNavigationState();
         } else {
             // Execute on last step
-            executeSpecialization();
+            execute();
         }
     }
 
-    private void executeSpecialization() {
+    private void execute() {
         // Final validation
         String error = config.validate();
         if (error != null) {
@@ -249,7 +249,7 @@ public class SpecializerWizard extends JDialog {
 
         // Confirm execution
         int result = JOptionPane.showConfirmDialog(this,
-                String.format("Create %d specialization(s)?", config.getSourceClassifiers().size()),
+                String.format("Create %d element(s) with Generalization relationships?", config.getSourceClassifiers().size()),
                 "Confirm",
                 JOptionPane.YES_NO_OPTION);
 
@@ -284,9 +284,9 @@ public class SpecializerWizard extends JDialog {
                     SpecializerResult opResult = get();
                     showResult(opResult);
                 } catch (Exception ex) {
-                    LOG.error("Specialization failed", ex);
+                    LOG.error("Specializer operation failed", ex);
                     JOptionPane.showMessageDialog(SpecializerWizard.this,
-                            "Specialization failed: " + ex.getMessage(),
+                            "Operation failed: " + ex.getMessage(),
                             "Error",
                             JOptionPane.ERROR_MESSAGE);
                     nextButton.setEnabled(true);
@@ -300,7 +300,7 @@ public class SpecializerWizard extends JDialog {
 
     private void showResult(SpecializerResult result) {
         StringBuilder message = new StringBuilder();
-        message.append("Specialization complete:\n");
+        message.append("Operation complete:\n");
         message.append(String.format("  Created: %d\n", result.getCreated()));
 
         if (result.getSkipped() > 0) {
@@ -320,7 +320,7 @@ public class SpecializerWizard extends JDialog {
         }
 
         int messageType = result.isSuccess() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE;
-        JOptionPane.showMessageDialog(this, message.toString(), "Specialization Complete", messageType);
+        JOptionPane.showMessageDialog(this, message.toString(), "Specializer Complete", messageType);
 
         if (result.isSuccess()) {
             dispose();

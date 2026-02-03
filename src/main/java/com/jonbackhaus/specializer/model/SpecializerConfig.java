@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Configuration POJO that holds all wizard settings for the specialization operation.
+ * Configuration POJO that holds all wizard settings for the Specializer operation.
  */
 public class SpecializerConfig {
 
