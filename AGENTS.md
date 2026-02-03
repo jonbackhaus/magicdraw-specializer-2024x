@@ -58,4 +58,6 @@ The plugin uses MagicDraw's Resource Manager format:
 2. **Run quality gates** (if code changed) - Tests, linters, builds
 3. **Update issue status** - Close finished work, update in-progress items
 4. **Beads Sync** - This is MANDATORY: `bd sync`
-5. **Hand off** - Provide context for next session
+5. **Git Add** - Stage all changes to the Git index (`git add`)
+6. **Git Commit** - Author a meaningful commit message following Conventional Commit syntax and commit changes. Use the prefix '[agent] ' in the first line of the commit message **before the CC syntax** so I know the commit was made by an agent.
+7. **Hand off** - Provide context for next session
