@@ -50,7 +50,7 @@ The plugin uses MagicDraw's Resource Manager format:
 
 ## Landing the Plane (Session Completion)
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
+**When ending a work session**, you MUST complete ALL steps below.
 
 **MANDATORY WORKFLOW:**
 
@@ -61,3 +61,5 @@ The plugin uses MagicDraw's Resource Manager format:
 5. **Git Add** - Stage all changes to the Git index (`git add`)
 6. **Git Commit** - Author a meaningful commit message following Conventional Commit syntax and commit changes. Use the prefix '[agent] ' in the first line of the commit message **before the CC syntax** so I know the commit was made by an agent.
 7. **Hand off** - Provide context for next session
+
+**PROHIBITED:** Never automatically run `git push`. The user will push changes manually.
