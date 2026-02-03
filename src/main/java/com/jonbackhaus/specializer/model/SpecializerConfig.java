@@ -1,6 +1,9 @@
 package com.jonbackhaus.specializer.model;
 
+import com.nomagic.magicdraw.core.Project;
+import com.nomagic.magicdraw.uml.BaseElement;
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Classifier;
+import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Element;
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Package;
 import com.nomagic.uml2.ext.magicdraw.mdprofiles.Stereotype;
 
@@ -240,5 +243,180 @@ public class SpecializerConfig {
      */
     public boolean hasTargetStereotypes() {
         return !targetStereotypes.isEmpty();
+    }
+
+    // ===== Serialization for saving/loading config =====
+
+    /** Marker prefix for identifying Specializer config comments */
+    public static final String CONFIG_MARKER = "[Specializer Config]";
+
+    /**
+     * Serializes the configuration to a string format for storage in a Comment.
+     * Format: key=value pairs separated by newlines, with element IDs for references.
+     *
+     * @return serialized configuration string
+     */
+    public String serialize() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(CONFIG_MARKER).append("\n");
+
+        // Source packages (by ID)
+        sb.append("sourcePackages=");
+        for (int i = 0; i < sourcePackages.size(); i++) {
+            if (i > 0) sb.append(",");
+            sb.append(sourcePackages.get(i).getID());
+        }
+        sb.append("\n");
+
+        // Recursive flag
+        sb.append("recursive=").append(recursive).append("\n");
+
+        // Source stereotype filter (by ID)
+        sb.append("sourceStereotypeFilter=");
+        int idx = 0;
+        for (Stereotype s : sourceStereotypeFilter) {
+            if (idx++ > 0) sb.append(",");
+            sb.append(s.getID());
+        }
+        sb.append("\n");
+
+        // Target package (by ID)
+        sb.append("targetPackage=").append(targetPackage != null ? targetPackage.getID() : "").append("\n");
+
+        // Package structure
+        sb.append("packageStructure=").append(packageStructure.name()).append("\n");
+
+        // Target stereotypes (by ID)
+        sb.append("targetStereotypes=");
+        idx = 0;
+        for (Stereotype s : targetStereotypes) {
+            if (idx++ > 0) sb.append(",");
+            sb.append(s.getID());
+        }
+        sb.append("\n");
+
+        // Relationship type and direction
+        sb.append("relationshipType=").append(relationshipType.name()).append("\n");
+        sb.append("relationshipDirection=").append(relationshipDirection.name()).append("\n");
+
+        // Sync mode
+        sb.append("syncMode=").append(syncMode.name()).append("\n");
+
+        return sb.toString();
+    }
+
+    /**
+     * Deserializes configuration from a string and populates this config object.
+     * Resolves element IDs to actual model elements using the provided project.
+     *
+     * @param data the serialized configuration string
+     * @param project the project to resolve element IDs
+     * @return true if deserialization was successful, false otherwise
+     */
+    public boolean deserialize(String data, Project project) {
+        if (data == null || !data.startsWith(CONFIG_MARKER)) {
+            return false;
+        }
+
+        try {
+            String[] lines = data.split("\n");
+            for (String line : lines) {
+                if (line.equals(CONFIG_MARKER) || line.trim().isEmpty()) {
+                    continue;
+                }
+
+                int eqIdx = line.indexOf('=');
+                if (eqIdx < 0) continue;
+
+                String key = line.substring(0, eqIdx);
+                String value = line.substring(eqIdx + 1);
+
+                switch (key) {
+                    case "sourcePackages":
+                        sourcePackages.clear();
+                        if (!value.isEmpty()) {
+                            for (String id : value.split(",")) {
+                                BaseElement el = project.getElementByID(id.trim());
+                                if (el instanceof Package) {
+                                    sourcePackages.add((Package) el);
+                                }
+                            }
+                        }
+                        break;
+
+                    case "recursive":
+                        recursive = Boolean.parseBoolean(value);
+                        break;
+
+                    case "sourceStereotypeFilter":
+                        sourceStereotypeFilter.clear();
+                        if (!value.isEmpty()) {
+                            for (String id : value.split(",")) {
+                                BaseElement el = project.getElementByID(id.trim());
+                                if (el instanceof Stereotype) {
+                                    sourceStereotypeFilter.add((Stereotype) el);
+                                }
+                            }
+                        }
+                        break;
+
+                    case "targetPackage":
+                        if (!value.isEmpty()) {
+                            BaseElement el = project.getElementByID(value);
+                            if (el instanceof Package) {
+                                targetPackage = (Package) el;
+                            }
+                        }
+                        break;
+
+                    case "packageStructure":
+                        try {
+                            packageStructure = PackageStructure.valueOf(value);
+                        } catch (IllegalArgumentException e) {
+                            // Keep default
+                        }
+                        break;
+
+                    case "targetStereotypes":
+                        targetStereotypes.clear();
+                        if (!value.isEmpty()) {
+                            for (String id : value.split(",")) {
+                                BaseElement el = project.getElementByID(id.trim());
+                                if (el instanceof Stereotype) {
+                                    targetStereotypes.add((Stereotype) el);
+                                }
+                            }
+                        }
+                        break;
+
+                    case "relationshipType":
+                        try {
+                            relationshipType = RelationshipType.valueOf(value);
+                        } catch (IllegalArgumentException e) {
+                            // Keep default
+                        }
+                        break;
+
+                    case "relationshipDirection":
+                        try {
+                            relationshipDirection = RelationshipDirection.valueOf(value);
+                        } catch (IllegalArgumentException e) {
+                            // Keep default
+                        }
+                        break;
+
+                    case "syncMode":
+                        try {
+                            syncMode = SyncMode.valueOf(value);
+                        } catch (IllegalArgumentException e) {
+                            // Keep default
+                        }
+                        break;
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

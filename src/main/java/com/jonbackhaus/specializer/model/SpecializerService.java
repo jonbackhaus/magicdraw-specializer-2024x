@@ -6,6 +6,7 @@ import com.nomagic.magicdraw.openapi.uml.SessionManager;
 import com.nomagic.uml2.ext.jmi.helpers.StereotypesHelper;
 import com.nomagic.uml2.ext.magicdraw.classes.mdinterfaces.Interface;
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Classifier;
+import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Comment;
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Element;
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Enumeration;
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.Generalization;
@@ -253,6 +254,110 @@ public class SpecializerService {
         gen.setGeneral(general);
         gen.setSpecific(specific);
         elementsManager.addElement(gen, specific);
+    }
+
+    // ===== Configuration persistence methods =====
+
+    private static final String CONFIG_COMMENT_NAME = "Specializer Configuration";
+
+    /**
+     * Saves the configuration to the target package as a Comment element.
+     * If a config comment already exists, it will be updated.
+     *
+     * @param config the configuration to save
+     */
+    public void saveConfiguration(SpecializerConfig config) {
+        if (config.getTargetPackage() == null) {
+            LOG.warn("Cannot save config: no target package");
+            return;
+        }
+
+        Package targetPackage = config.getTargetPackage();
+        String serialized = config.serialize();
+
+        SessionManager.getInstance().createSession(project, "Save Specializer Config");
+        try {
+            // Look for existing config comment
+            Comment existingComment = findConfigComment(targetPackage);
+
+            if (existingComment != null) {
+                // Update existing comment
+                existingComment.setBody(serialized);
+                LOG.info("Updated existing config in {}", targetPackage.getName());
+            } else {
+                // Create new comment
+                Comment configComment = factory.createCommentInstance();
+                configComment.setBody(serialized);
+                configComment.getAnnotatedElement().add(targetPackage);
+                elementsManager.addElement(configComment, targetPackage);
+                LOG.info("Created new config comment in {}", targetPackage.getName());
+            }
+
+            SessionManager.getInstance().closeSession(project);
+        } catch (Exception e) {
+            SessionManager.getInstance().cancelSession(project);
+            LOG.error("Failed to save config: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Loads configuration from a Comment element in the given package.
+     *
+     * @param sourcePackage the package to search for configuration
+     * @return loaded configuration, or null if not found
+     */
+    public SpecializerConfig loadConfiguration(Package sourcePackage) {
+        if (sourcePackage == null) {
+            return null;
+        }
+
+        Comment configComment = findConfigComment(sourcePackage);
+        if (configComment == null) {
+            LOG.debug("No config found in {}", sourcePackage.getName());
+            return null;
+        }
+
+        String body = configComment.getBody();
+        if (body == null || !body.startsWith(SpecializerConfig.CONFIG_MARKER)) {
+            return null;
+        }
+
+        SpecializerConfig config = new SpecializerConfig();
+        if (config.deserialize(body, project)) {
+            LOG.info("Loaded config from {}", sourcePackage.getName());
+            return config;
+        }
+
+        return null;
+    }
+
+    /**
+     * Finds a Specializer config comment in the given package.
+     *
+     * @param pkg the package to search
+     * @return the config Comment, or null if not found
+     */
+    private Comment findConfigComment(Package pkg) {
+        for (Element ownedElement : pkg.getOwnedElement()) {
+            if (ownedElement instanceof Comment) {
+                Comment comment = (Comment) ownedElement;
+                String body = comment.getBody();
+                if (body != null && body.startsWith(SpecializerConfig.CONFIG_MARKER)) {
+                    return comment;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Checks if a package has a saved Specializer configuration.
+     *
+     * @param pkg the package to check
+     * @return true if a config exists
+     */
+    public boolean hasConfiguration(Package pkg) {
+        return findConfigComment(pkg) != null;
     }
 
     /**

@@ -41,16 +41,38 @@ public class SpecializerWizard extends JDialog {
     private final JLabel stepLabel;
     private final JPanel stepIndicatorPanel;
 
+    private boolean loadedFromSavedConfig = false;
+
     public SpecializerWizard(Project project, List<Package> initialPackages) {
         super((Frame) null, WIZARD_TITLE, true);
         this.project = project;
-        this.config = new SpecializerConfig();
-        this.config.setSourcePackages(initialPackages);
         this.panels = new ArrayList<>();
-        this.currentStep = 0;
 
-        // Create panels
-        panels.add(new SourcePackagePanel(project, config, initialPackages));
+        // Check for saved configuration in the first source package
+        SpecializerService service = new SpecializerService(project);
+        SpecializerConfig loadedConfig = null;
+        for (Package pkg : initialPackages) {
+            loadedConfig = service.loadConfiguration(pkg);
+            if (loadedConfig != null) {
+                LOG.info("Found saved configuration in package: {}", pkg.getName());
+                break;
+            }
+        }
+
+        if (loadedConfig != null) {
+            this.config = loadedConfig;
+            this.loadedFromSavedConfig = true;
+            // Jump to preview step (index 5)
+            this.currentStep = 5;
+        } else {
+            this.config = new SpecializerConfig();
+            this.config.setSourcePackages(initialPackages);
+            this.currentStep = 0;
+        }
+
+        // Create panels (need to pass the config which may be loaded)
+        panels.add(new SourcePackagePanel(project, config,
+                loadedFromSavedConfig ? config.getSourcePackages() : initialPackages));
         panels.add(new TargetPackagePanel(project, config));
         panels.add(new StereotypePanel(project, config));
         panels.add(new RelationshipPanel(project, config));
@@ -99,6 +121,11 @@ public class SpecializerWizard extends JDialog {
         buttonPanel.add(cancelButton);
         add(buttonPanel, BorderLayout.SOUTH);
 
+        // Show the correct step
+        if (loadedFromSavedConfig) {
+            cardLayout.show(cardPanel, String.valueOf(currentStep));
+        }
+
         // Initialize state
         updateNavigationState();
 
@@ -107,6 +134,17 @@ public class SpecializerWizard extends JDialog {
         pack();
         setMinimumSize(new Dimension(550, 500));
         setLocationRelativeTo(getParent());
+
+        // Show info if loaded from saved config
+        if (loadedFromSavedConfig) {
+            SwingUtilities.invokeLater(() -> {
+                JOptionPane.showMessageDialog(this,
+                        "Loaded saved configuration. Review the preview and click Finish to execute,\n" +
+                        "or use Back to modify settings.",
+                        "Configuration Loaded",
+                        JOptionPane.INFORMATION_MESSAGE);
+            });
+        }
     }
 
     private JPanel createStepIndicatorPanel() {
@@ -229,7 +267,14 @@ public class SpecializerWizard extends JDialog {
             @Override
             protected SpecializerResult doInBackground() {
                 SpecializerService service = new SpecializerService(project);
-                return service.createSpecializations(config);
+                SpecializerResult result = service.createSpecializations(config);
+
+                // Save configuration to target package on success
+                if (result.getCreated() > 0) {
+                    service.saveConfiguration(config);
+                }
+
+                return result;
             }
 
             @Override
