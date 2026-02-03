@@ -54,6 +54,7 @@ public class SpecializerWizard extends JDialog {
         panels.add(new TargetPackagePanel(project, config));
         panels.add(new StereotypePanel(project, config));
         panels.add(new RelationshipPanel(project, config));
+        panels.add(new SyncModePanel(project, config));
         panels.add(new PreviewPanel(project, config));
 
         // Setup card layout for panels
@@ -110,7 +111,7 @@ public class SpecializerWizard extends JDialog {
 
     private JPanel createStepIndicatorPanel() {
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 5));
-        String[] steps = {"Source", "Target", "Stereotypes", "Relationship", "Preview"};
+        String[] steps = {"Source", "Target", "Stereotypes", "Relationship", "Sync", "Preview"};
 
         for (int i = 0; i < steps.length; i++) {
             JLabel label = new JLabel(String.format("%d. %s", i + 1, steps[i]));

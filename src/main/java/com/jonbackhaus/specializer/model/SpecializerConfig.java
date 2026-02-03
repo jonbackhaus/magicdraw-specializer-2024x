@@ -83,6 +83,30 @@ public class SpecializerConfig {
         }
     }
 
+    /**
+     * Sync mode options when target package is not empty.
+     */
+    public enum SyncMode {
+        SYNC("Sync (minimum changes to reach desired state)"),
+        REFRESH("Refresh (additions only; do not remove)"),
+        OVERWRITE("Overwrite (replace all existing elements)");
+
+        private final String displayName;
+
+        SyncMode(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        @Override
+        public String toString() {
+            return displayName;
+        }
+    }
+
     // Source configuration
     private List<Package> sourcePackages = new ArrayList<>();
     private boolean recursive = true;
@@ -96,6 +120,9 @@ public class SpecializerConfig {
     // Relationship configuration
     private RelationshipType relationshipType = RelationshipType.GENERALIZATION;
     private RelationshipDirection relationshipDirection = RelationshipDirection.TARGET_TO_SOURCE;
+
+    // Sync mode configuration
+    private SyncMode syncMode = SyncMode.SYNC;
 
     // Computed source classifiers (populated during preview)
     private List<Classifier> sourceClassifiers = new ArrayList<>();
@@ -164,6 +191,14 @@ public class SpecializerConfig {
 
     public void setRelationshipDirection(RelationshipDirection relationshipDirection) {
         this.relationshipDirection = relationshipDirection;
+    }
+
+    public SyncMode getSyncMode() {
+        return syncMode;
+    }
+
+    public void setSyncMode(SyncMode syncMode) {
+        this.syncMode = syncMode;
     }
 
     public List<Classifier> getSourceClassifiers() {

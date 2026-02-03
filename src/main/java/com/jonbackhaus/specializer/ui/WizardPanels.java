@@ -4,6 +4,7 @@ import com.jonbackhaus.specializer.model.SpecializerConfig;
 import com.jonbackhaus.specializer.model.SpecializerConfig.PackageStructure;
 import com.jonbackhaus.specializer.model.SpecializerConfig.RelationshipDirection;
 import com.jonbackhaus.specializer.model.SpecializerConfig.RelationshipType;
+import com.jonbackhaus.specializer.model.SpecializerConfig.SyncMode;
 import com.jonbackhaus.specializer.model.SpecializerService;
 import com.nomagic.magicdraw.core.Application;
 import com.nomagic.magicdraw.core.Project;
@@ -26,6 +27,7 @@ import javax.swing.tree.TreePath;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -85,13 +87,25 @@ public class WizardPanels {
         private final DefaultListModel<Package> packageListModel;
         private final JList<Package> packageList;
         private final JCheckBox recursiveCheckbox;
+        private final JTree packageTree;
 
         public SourcePackagePanel(Project project, SpecializerConfig config, List<Package> initialPackages) {
             super(project, config);
 
             JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
 
-            // Package list (read-only display of selected packages)
+            // Left side: Package tree for selection
+            DefaultMutableTreeNode root = buildPackageTree(project.getPrimaryModel());
+            DefaultTreeModel treeModel = new DefaultTreeModel(root);
+            packageTree = new JTree(treeModel);
+            packageTree.setRootVisible(true);
+            packageTree.setCellRenderer(new PackageTreeCellRenderer());
+
+            JScrollPane treeScroll = new JScrollPane(packageTree);
+            treeScroll.setBorder(new TitledBorder("Available Packages"));
+            treeScroll.setPreferredSize(new Dimension(200, 200));
+
+            // Right side: Selected packages list
             packageListModel = new DefaultListModel<>();
             for (Package pkg : initialPackages) {
                 packageListModel.addElement(pkg);
@@ -100,27 +114,80 @@ public class WizardPanels {
             packageList.setCellRenderer(new PackageListCellRenderer());
             packageList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 
-            JScrollPane scrollPane = new JScrollPane(packageList);
-            scrollPane.setBorder(new TitledBorder("Source Packages (from browser selection)"));
+            JScrollPane listScroll = new JScrollPane(packageList);
+            listScroll.setBorder(new TitledBorder("Selected Source Packages"));
+            listScroll.setPreferredSize(new Dimension(200, 200));
 
-            JPanel listPanel = new JPanel(new BorderLayout());
-            listPanel.add(scrollPane, BorderLayout.CENTER);
+            // Center: Add/Remove buttons
+            JPanel buttonPanel = new JPanel(new GridLayout(2, 1, 5, 5));
+            JButton addButton = new JButton("Add >");
+            addButton.addActionListener(e -> addSelectedPackage());
+            JButton removeButton = new JButton("< Remove");
+            removeButton.addActionListener(e -> removeSelectedPackage());
+            buttonPanel.add(addButton);
+            buttonPanel.add(removeButton);
 
-            // Info label
-            JLabel infoLabel = new JLabel("<html><i>Select packages in the browser before opening this wizard to change source packages.</i></html>");
-            infoLabel.setForeground(Color.GRAY);
-            listPanel.add(infoLabel, BorderLayout.SOUTH);
+            JPanel centerPanel = new JPanel(new BorderLayout());
+            centerPanel.add(Box.createVerticalGlue(), BorderLayout.NORTH);
+            centerPanel.add(buttonPanel, BorderLayout.CENTER);
+            centerPanel.add(Box.createVerticalGlue(), BorderLayout.SOUTH);
 
-            // Options
+            // Combine left, center, right
+            JPanel selectionPanel = new JPanel(new BorderLayout(10, 10));
+            selectionPanel.add(treeScroll, BorderLayout.WEST);
+            selectionPanel.add(centerPanel, BorderLayout.CENTER);
+            selectionPanel.add(listScroll, BorderLayout.EAST);
+
+            // Options panel at bottom
             JPanel optionsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
             recursiveCheckbox = new JCheckBox("Include sub-packages (recursive)", config.isRecursive());
             optionsPanel.add(recursiveCheckbox);
 
-            mainPanel.add(listPanel, BorderLayout.CENTER);
+            mainPanel.add(selectionPanel, BorderLayout.CENTER);
             mainPanel.add(optionsPanel, BorderLayout.SOUTH);
 
-            add(createHeaderLabel("Source packages containing classifiers to specialize:"), BorderLayout.NORTH);
+            add(createHeaderLabel("Select source packages containing classifiers to specialize:"), BorderLayout.NORTH);
             add(mainPanel, BorderLayout.CENTER);
+        }
+
+        private DefaultMutableTreeNode buildPackageTree(Package rootPkg) {
+            DefaultMutableTreeNode node = new DefaultMutableTreeNode(new PackageWrapper(rootPkg));
+            for (PackageableElement element : rootPkg.getPackagedElement()) {
+                if (element instanceof Package) {
+                    node.add(buildPackageTree((Package) element));
+                }
+            }
+            return node;
+        }
+
+        private void addSelectedPackage() {
+            TreePath path = packageTree.getSelectionPath();
+            if (path != null) {
+                DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+                Object userObj = node.getUserObject();
+                if (userObj instanceof PackageWrapper) {
+                    Package pkg = ((PackageWrapper) userObj).pkg;
+                    if (!listContainsPackage(packageListModel, pkg)) {
+                        packageListModel.addElement(pkg);
+                    }
+                }
+            }
+        }
+
+        private void removeSelectedPackage() {
+            int[] selected = packageList.getSelectedIndices();
+            for (int i = selected.length - 1; i >= 0; i--) {
+                packageListModel.remove(selected[i]);
+            }
+        }
+
+        private boolean listContainsPackage(DefaultListModel<Package> model, Package pkg) {
+            for (int i = 0; i < model.getSize(); i++) {
+                if (model.get(i).equals(pkg)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         @Override
@@ -171,6 +238,7 @@ public class WizardPanels {
             treeModel = new DefaultTreeModel(root);
             packageTree = new JTree(treeModel);
             packageTree.setRootVisible(true);
+            packageTree.setCellRenderer(new PackageTreeCellRenderer());
             packageTree.addTreeSelectionListener(e -> {
                 TreePath path = packageTree.getSelectionPath();
                 if (path != null) {
@@ -185,7 +253,17 @@ public class WizardPanels {
 
             JScrollPane treeScroll = new JScrollPane(packageTree);
             treeScroll.setBorder(new TitledBorder("Select Target Package"));
-            treeScroll.setPreferredSize(new Dimension(450, 200));
+            treeScroll.setPreferredSize(new Dimension(450, 180));
+
+            // Create new package button
+            JPanel treeButtonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+            JButton createPackageButton = new JButton("Create New Package...");
+            createPackageButton.addActionListener(e -> createNewPackage());
+            treeButtonPanel.add(createPackageButton);
+
+            JPanel treePanel = new JPanel(new BorderLayout());
+            treePanel.add(treeScroll, BorderLayout.CENTER);
+            treePanel.add(treeButtonPanel, BorderLayout.SOUTH);
 
             // Selected package display
             JPanel selectionPanel = new JPanel(new BorderLayout(5, 5));
@@ -203,7 +281,7 @@ public class WizardPanels {
             bottomPanel.add(selectionPanel, BorderLayout.NORTH);
             bottomPanel.add(optionsPanel, BorderLayout.SOUTH);
 
-            mainPanel.add(treeScroll, BorderLayout.CENTER);
+            mainPanel.add(treePanel, BorderLayout.CENTER);
             mainPanel.add(bottomPanel, BorderLayout.SOUTH);
 
             add(createHeaderLabel("Select target package for specialized elements:"), BorderLayout.NORTH);
@@ -224,6 +302,61 @@ public class WizardPanels {
                 }
             }
             return node;
+        }
+
+        private void createNewPackage() {
+            TreePath path = packageTree.getSelectionPath();
+            Package parentPackage;
+            DefaultMutableTreeNode parentNode;
+
+            if (path != null) {
+                parentNode = (DefaultMutableTreeNode) path.getLastPathComponent();
+                Object userObj = parentNode.getUserObject();
+                if (userObj instanceof PackageWrapper) {
+                    parentPackage = ((PackageWrapper) userObj).pkg;
+                } else {
+                    parentPackage = project.getPrimaryModel();
+                    parentNode = (DefaultMutableTreeNode) treeModel.getRoot();
+                }
+            } else {
+                parentPackage = project.getPrimaryModel();
+                parentNode = (DefaultMutableTreeNode) treeModel.getRoot();
+            }
+
+            String name = JOptionPane.showInputDialog(this,
+                    "Enter name for new package:",
+                    "Create New Package",
+                    JOptionPane.PLAIN_MESSAGE);
+
+            if (name != null && !name.trim().isEmpty()) {
+                try {
+                    // Create package in model
+                    com.nomagic.magicdraw.openapi.uml.SessionManager.getInstance().createSession(project, "Create Package");
+                    Package newPackage = project.getElementsFactory().createPackageInstance();
+                    newPackage.setName(name.trim());
+                    com.nomagic.magicdraw.openapi.uml.ModelElementsManager.getInstance().addElement(newPackage, parentPackage);
+                    com.nomagic.magicdraw.openapi.uml.SessionManager.getInstance().closeSession(project);
+
+                    // Add to tree
+                    DefaultMutableTreeNode newNode = new DefaultMutableTreeNode(new PackageWrapper(newPackage));
+                    parentNode.add(newNode);
+                    treeModel.reload(parentNode);
+
+                    // Select the new package
+                    TreePath newPath = new TreePath(newNode.getPath());
+                    packageTree.setSelectionPath(newPath);
+                    packageTree.scrollPathToVisible(newPath);
+                    selectedPackage = newPackage;
+                    packageField.setText(getQualifiedName(newPackage));
+
+                } catch (Exception ex) {
+                    com.nomagic.magicdraw.openapi.uml.SessionManager.getInstance().cancelSession(project);
+                    JOptionPane.showMessageDialog(this,
+                            "Failed to create package: " + ex.getMessage(),
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
         }
 
         @Override
@@ -261,7 +394,7 @@ public class WizardPanels {
 
             JPanel mainPanel = new JPanel(new GridLayout(2, 1, 10, 10));
 
-            // Build list of available stereotypes
+            // Build list of available stereotypes (sorted)
             List<Stereotype> availableStereotypes = collectAvailableStereotypes(project);
 
             // Source filter section
@@ -269,7 +402,9 @@ public class WizardPanels {
             sourcePanel.setBorder(new TitledBorder("Filter Source Elements by Stereotype (optional)"));
 
             sourceFilterModel = new DefaultListModel<>();
-            for (Stereotype s : config.getSourceStereotypeFilter()) {
+            List<Stereotype> sortedSourceFilter = new ArrayList<>(config.getSourceStereotypeFilter());
+            sortedSourceFilter.sort(Comparator.comparing(s -> s.getName().toLowerCase()));
+            for (Stereotype s : sortedSourceFilter) {
                 sourceFilterModel.addElement(s);
             }
             sourceFilterList = new JList<>(sourceFilterModel);
@@ -281,8 +416,8 @@ public class WizardPanels {
             for (Stereotype s : availableStereotypes) {
                 stereotypeCombo.addItem(new StereotypeWrapper(s, getStereotypeDisplayName(s)));
             }
-            JButton addSourceFilter = new JButton("Add to Filter");
-            addSourceFilter.addActionListener(e -> addStereotype(sourceFilterModel, stereotypeCombo));
+            JButton addSourceFilter = new JButton("Add Stereotype");
+            addSourceFilter.addActionListener(e -> addStereotypeSorted(sourceFilterModel, stereotypeCombo));
             JButton removeSourceFilter = new JButton("Remove");
             removeSourceFilter.addActionListener(e -> removeSelected(sourceFilterList, sourceFilterModel));
             sourceButtonPanel.add(stereotypeCombo);
@@ -298,7 +433,9 @@ public class WizardPanels {
             targetPanel.setBorder(new TitledBorder("Apply Stereotypes to Created Elements (optional)"));
 
             targetStereotypesModel = new DefaultListModel<>();
-            for (Stereotype s : config.getTargetStereotypes()) {
+            List<Stereotype> sortedTargetStereotypes = new ArrayList<>(config.getTargetStereotypes());
+            sortedTargetStereotypes.sort(Comparator.comparing(s -> s.getName().toLowerCase()));
+            for (Stereotype s : sortedTargetStereotypes) {
                 targetStereotypesModel.addElement(s);
             }
             targetStereotypesList = new JList<>(targetStereotypesModel);
@@ -310,8 +447,8 @@ public class WizardPanels {
             for (Stereotype s : availableStereotypes) {
                 targetCombo.addItem(new StereotypeWrapper(s, getStereotypeDisplayName(s)));
             }
-            JButton addTargetStereotype = new JButton("Add to Apply");
-            addTargetStereotype.addActionListener(e -> addStereotype(targetStereotypesModel, targetCombo));
+            JButton addTargetStereotype = new JButton("Add Stereotype");
+            addTargetStereotype.addActionListener(e -> addStereotypeSorted(targetStereotypesModel, targetCombo));
             JButton removeTargetStereotype = new JButton("Remove");
             removeTargetStereotype.addActionListener(e -> removeSelected(targetStereotypesList, targetStereotypesModel));
             targetButtonPanel.add(targetCombo);
@@ -336,6 +473,8 @@ public class WizardPanels {
             if (allStereotypes != null) {
                 stereotypes.addAll(allStereotypes);
             }
+            // Sort stereotypes alphabetically (case-insensitive)
+            stereotypes.sort(Comparator.comparing(s -> s.getName().toLowerCase()));
             return stereotypes;
         }
 
@@ -377,11 +516,22 @@ public class WizardPanels {
             return null;
         }
 
-        private void addStereotype(DefaultListModel<Stereotype> model, JComboBox<StereotypeWrapper> combo) {
+        private void addStereotypeSorted(DefaultListModel<Stereotype> model, JComboBox<StereotypeWrapper> combo) {
             StereotypeWrapper selected = (StereotypeWrapper) combo.getSelectedItem();
             if (selected != null && selected.stereotype != null) {
                 if (!listContains(model, selected.stereotype)) {
-                    model.addElement(selected.stereotype);
+                    // Insert in sorted position (case-insensitive)
+                    String newName = selected.stereotype.getName().toLowerCase();
+                    int insertIndex = 0;
+                    for (int i = 0; i < model.getSize(); i++) {
+                        String existingName = model.get(i).getName().toLowerCase();
+                        if (newName.compareTo(existingName) > 0) {
+                            insertIndex = i + 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    model.add(insertIndex, selected.stereotype);
                 }
             }
         }
@@ -512,7 +662,78 @@ public class WizardPanels {
     }
 
     /**
-     * Step 5: Preview and execute.
+     * Step 5: Sync mode configuration.
+     */
+    public static class SyncModePanel extends WizardPanel {
+        private final JComboBox<SyncMode> syncModeCombo;
+
+        public SyncModePanel(Project project, SpecializerConfig config) {
+            super(project, config);
+
+            JPanel mainPanel = new JPanel(new GridBagLayout());
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.insets = new Insets(10, 5, 10, 5);
+            gbc.anchor = GridBagConstraints.WEST;
+
+            // Sync mode selection
+            gbc.gridx = 0;
+            gbc.gridy = 0;
+            mainPanel.add(new JLabel("When target package is not empty:"), gbc);
+
+            gbc.gridx = 1;
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+            gbc.weightx = 1.0;
+            syncModeCombo = new JComboBox<>(SyncMode.values());
+            syncModeCombo.setSelectedItem(config.getSyncMode());
+            mainPanel.add(syncModeCombo, gbc);
+
+            // Description panel
+            gbc.gridx = 0;
+            gbc.gridy = 1;
+            gbc.gridwidth = 2;
+            gbc.fill = GridBagConstraints.BOTH;
+            gbc.weighty = 1.0;
+
+            JTextArea descriptionArea = new JTextArea();
+            descriptionArea.setEditable(false);
+            descriptionArea.setLineWrap(true);
+            descriptionArea.setWrapStyleWord(true);
+            descriptionArea.setBackground(mainPanel.getBackground());
+            descriptionArea.setText(
+                    "Sync Mode Options:\n\n" +
+                    "- Sync (default): Make minimum changes to reach the desired state. " +
+                    "Existing elements that match will be kept, new elements will be added, " +
+                    "and elements that no longer match the source will be removed.\n\n" +
+                    "- Refresh: Additions only. New elements will be created, but no existing " +
+                    "elements or relationships will be removed. Use this to add new specializations " +
+                    "without affecting existing work.\n\n" +
+                    "- Overwrite: Replace all existing elements. All elements in the target package " +
+                    "will be deleted and recreated from scratch based on the current source."
+            );
+            mainPanel.add(new JScrollPane(descriptionArea), gbc);
+
+            add(createHeaderLabel("Configure behavior when target package already contains elements:"), BorderLayout.NORTH);
+            add(mainPanel, BorderLayout.CENTER);
+        }
+
+        @Override
+        public void saveToConfig() {
+            config.setSyncMode((SyncMode) syncModeCombo.getSelectedItem());
+        }
+
+        @Override
+        public String validateInput() {
+            return null; // Always valid
+        }
+
+        @Override
+        public String getTitle() {
+            return "Sync Mode";
+        }
+    }
+
+    /**
+     * Step 6: Preview and execute.
      */
     public static class PreviewPanel extends WizardPanel {
         private final JTable previewTable;
@@ -623,6 +844,56 @@ public class WizardPanels {
         @Override
         public String toString() {
             return pkg.getName();
+        }
+    }
+
+    /**
+     * Tree cell renderer for Package elements with UML package icon.
+     */
+    private static class PackageTreeCellRenderer extends javax.swing.tree.DefaultTreeCellRenderer {
+        private static final Icon PACKAGE_ICON = createPackageIcon();
+
+        private static Icon createPackageIcon() {
+            // Create a simple UML-style package icon
+            return new Icon() {
+                @Override
+                public void paintIcon(Component c, Graphics g, int x, int y) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                    // Package tab
+                    g2.setColor(new Color(255, 220, 100));
+                    g2.fillRect(x, y, 6, 4);
+                    g2.setColor(Color.DARK_GRAY);
+                    g2.drawRect(x, y, 6, 4);
+
+                    // Package body
+                    g2.setColor(new Color(255, 220, 100));
+                    g2.fillRect(x, y + 4, 14, 10);
+                    g2.setColor(Color.DARK_GRAY);
+                    g2.drawRect(x, y + 4, 14, 10);
+
+                    g2.dispose();
+                }
+
+                @Override
+                public int getIconWidth() {
+                    return 16;
+                }
+
+                @Override
+                public int getIconHeight() {
+                    return 16;
+                }
+            };
+        }
+
+        @Override
+        public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded,
+                                                       boolean leaf, int row, boolean hasFocus) {
+            super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+            setIcon(PACKAGE_ICON);
+            return this;
         }
     }
 

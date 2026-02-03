@@ -25,7 +25,7 @@ public class SpecializerPlugin extends Plugin {
 
     private static final Logger LOG = LoggerFactory.getLogger(SpecializerPlugin.class);
     private static final String PLUGIN_ID = "com.jonbackhaus.specializer";
-    private static final String PLUGIN_NAME = "Specializer";
+    private static final String PLUGIN_NAME = "Model Tools";
 
     @Override
     public void init() {
