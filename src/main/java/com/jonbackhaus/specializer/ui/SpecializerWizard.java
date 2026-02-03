@@ -300,20 +300,29 @@ public class SpecializerWizard extends JDialog {
 
     private void showResult(SpecializerResult result) {
         StringBuilder message = new StringBuilder();
-        message.append(String.format("Created %d specialization(s).", result.getCreated()));
+        message.append("Specialization complete:\n");
+        message.append(String.format("  Created: %d\n", result.getCreated()));
+
+        if (result.getSkipped() > 0) {
+            message.append(String.format("  Unchanged: %d\n", result.getSkipped()));
+        }
+
+        if (result.getDeleted() > 0) {
+            message.append(String.format("  Deleted: %d\n", result.getDeleted()));
+        }
 
         if (result.getFailed() > 0) {
-            message.append(String.format("\n%d failed.", result.getFailed()));
+            message.append(String.format("  Failed: %d\n", result.getFailed()));
         }
 
         if (result.hasErrors()) {
-            message.append("\n\nErrors:\n").append(result.getErrorMessage());
+            message.append("\nErrors:\n").append(result.getErrorMessage());
         }
 
         int messageType = result.isSuccess() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE;
         JOptionPane.showMessageDialog(this, message.toString(), "Specialization Complete", messageType);
 
-        if (result.getCreated() > 0) {
+        if (result.isSuccess()) {
             dispose();
         } else {
             nextButton.setEnabled(true);

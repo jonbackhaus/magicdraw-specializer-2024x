@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -98,6 +99,7 @@ public class SpecializerService {
 
     /**
      * Creates specializations based on the configuration.
+     * Handles SYNC, REFRESH, and OVERWRITE modes appropriately.
      *
      * @param config the specialization configuration
      * @return the result of the operation
@@ -105,10 +107,12 @@ public class SpecializerService {
     public SpecializerResult createSpecializations(SpecializerConfig config) {
         List<Classifier> sourceClassifiers = config.getSourceClassifiers();
         if (sourceClassifiers.isEmpty()) {
-            return new SpecializerResult(0, 0, "No source classifiers to specialize.");
+            return new SpecializerResult(0, 0, 0, "No source classifiers to specialize.");
         }
 
         int created = 0;
+        int skipped = 0;
+        int deleted = 0;
         int failed = 0;
         StringBuilder errors = new StringBuilder();
 
@@ -120,10 +124,43 @@ public class SpecializerService {
                 packageMapping = buildPackageMapping(config);
             }
 
+            // Collect existing target elements that match the target stereotypes
+            Map<Classifier, Classifier> existingMappings = findExistingTargetElements(config, packageMapping);
+            Set<Classifier> existingTargets = new HashSet<>(existingMappings.values());
+
+            // Handle OVERWRITE mode - delete all matching target elements first
+            if (config.getSyncMode() == SpecializerConfig.SyncMode.OVERWRITE) {
+                for (Classifier target : existingTargets) {
+                    try {
+                        deleteElement(target);
+                        deleted++;
+                    } catch (Exception e) {
+                        LOG.error("Failed to delete {}: {}", target.getName(), e.getMessage());
+                    }
+                }
+                existingMappings.clear();
+                existingTargets.clear();
+            }
+
+            // Track which existing targets are still valid (have a source)
+            Set<Classifier> matchedTargets = new HashSet<>();
+
+            // Process each source classifier
             for (Classifier source : sourceClassifiers) {
                 try {
-                    createSpecialization(source, config, packageMapping);
-                    created++;
+                    // Check if a matching target already exists
+                    Classifier existingTarget = existingMappings.get(source);
+
+                    if (existingTarget != null) {
+                        // Target already exists with proper relationship - skip creation
+                        matchedTargets.add(existingTarget);
+                        skipped++;
+                        LOG.debug("Skipped {} - already exists as {}", source.getName(), existingTarget.getName());
+                    } else {
+                        // Create new specialization
+                        createSpecialization(source, config, packageMapping);
+                        created++;
+                    }
                 } catch (Exception e) {
                     failed++;
                     LOG.error("Failed to create specialization for {}: {}", source.getName(), e.getMessage(), e);
@@ -131,17 +168,136 @@ public class SpecializerService {
                 }
             }
 
+            // Handle SYNC mode - delete unmatched targets (not in REFRESH mode)
+            if (config.getSyncMode() == SpecializerConfig.SyncMode.SYNC) {
+                for (Classifier target : existingTargets) {
+                    if (!matchedTargets.contains(target)) {
+                        try {
+                            deleteElement(target);
+                            deleted++;
+                            LOG.debug("Deleted orphaned target: {}", target.getName());
+                        } catch (Exception e) {
+                            LOG.error("Failed to delete orphaned target {}: {}", target.getName(), e.getMessage());
+                        }
+                    }
+                }
+            }
+
             SessionManager.getInstance().closeSession(project);
-            LOG.info("Created {} specializations ({} failed)", created, failed);
+            LOG.info("Specialization complete: {} created, {} skipped, {} deleted, {} failed",
+                    created, skipped, deleted, failed);
 
         } catch (Exception e) {
             SessionManager.getInstance().cancelSession(project);
             LOG.error("Session failed: {}", e.getMessage(), e);
-            return new SpecializerResult(0, sourceClassifiers.size(), "Session failed: " + e.getMessage());
+            return new SpecializerResult(0, 0, 0, "Session failed: " + e.getMessage());
         }
 
         String errorMsg = errors.length() > 0 ? errors.toString() : null;
-        return new SpecializerResult(created, failed, errorMsg);
+        return new SpecializerResult(created, deleted, failed, errorMsg, skipped);
+    }
+
+    /**
+     * Finds existing target elements that have the target stereotypes and are related to source elements.
+     * Returns a mapping from source classifier to existing target classifier.
+     */
+    private Map<Classifier, Classifier> findExistingTargetElements(SpecializerConfig config,
+                                                                    Map<Package, Package> packageMapping) {
+        Map<Classifier, Classifier> sourceToTarget = new HashMap<>();
+        Set<Stereotype> targetStereotypes = config.getTargetStereotypes();
+        boolean hasTargetStereotypes = config.hasTargetStereotypes();
+
+        // Collect all target packages to search
+        Set<Package> targetPackages = new HashSet<>();
+        targetPackages.add(config.getTargetPackage());
+        if (config.getPackageStructure() == SpecializerConfig.PackageStructure.PRESERVE) {
+            targetPackages.addAll(packageMapping.values());
+        }
+
+        // Find all classifiers in target packages
+        for (Package targetPkg : targetPackages) {
+            collectTargetClassifiers(targetPkg, config, sourceToTarget, targetStereotypes, hasTargetStereotypes);
+        }
+
+        return sourceToTarget;
+    }
+
+    /**
+     * Collects target classifiers from a package and maps them to their source elements.
+     */
+    private void collectTargetClassifiers(Package pkg, SpecializerConfig config,
+                                          Map<Classifier, Classifier> sourceToTarget,
+                                          Set<Stereotype> targetStereotypes, boolean hasTargetStereotypes) {
+        for (PackageableElement element : pkg.getPackagedElement()) {
+            if (element instanceof Classifier && !(element instanceof Package)) {
+                Classifier target = (Classifier) element;
+
+                // Check if target has the required stereotypes (if stereotypes are configured)
+                if (hasTargetStereotypes && !matchesAllStereotypes(target, targetStereotypes)) {
+                    continue;
+                }
+
+                // Find the source element this target is related to
+                Classifier source = findRelatedSource(target, config);
+                if (source != null && config.getSourceClassifiers().contains(source)) {
+                    sourceToTarget.put(source, target);
+                }
+            }
+
+            // Recurse into sub-packages if preserving structure
+            if (element instanceof Package && config.getPackageStructure() == SpecializerConfig.PackageStructure.PRESERVE) {
+                collectTargetClassifiers((Package) element, config, sourceToTarget, targetStereotypes, hasTargetStereotypes);
+            }
+        }
+    }
+
+    /**
+     * Checks if an element has ALL the specified stereotypes.
+     */
+    private boolean matchesAllStereotypes(Element element, Set<Stereotype> stereotypes) {
+        for (Stereotype stereotype : stereotypes) {
+            if (!StereotypesHelper.hasStereotype(element, stereotype)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Finds the source classifier that a target is related to via Generalization.
+     */
+    private Classifier findRelatedSource(Classifier target, SpecializerConfig config) {
+        boolean targetToSource = config.getRelationshipDirection() == SpecializerConfig.RelationshipDirection.TARGET_TO_SOURCE;
+
+        if (targetToSource) {
+            // Target specializes source - look at target's generalizations
+            for (Generalization gen : target.getGeneralization()) {
+                Classifier general = gen.getGeneral();
+                if (general != null) {
+                    return general;
+                }
+            }
+        } else {
+            // Source specializes target - look at elements that specialize this target
+            // This is trickier - we need to find Generalizations where target is the general
+            for (Element ownedElement : target.getOwnedElement()) {
+                if (ownedElement instanceof Generalization) {
+                    Generalization gen = (Generalization) ownedElement;
+                    if (gen.getGeneral() == target) {
+                        return gen.getSpecific();
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Deletes an element from the model.
+     */
+    private void deleteElement(Element element) throws Exception {
+        elementsManager.removeElement(element);
     }
 
     /**
@@ -365,21 +521,37 @@ public class SpecializerService {
      */
     public static class SpecializerResult {
         private final int created;
+        private final int deleted;
         private final int failed;
+        private final int skipped;
         private final String errorMessage;
 
-        public SpecializerResult(int created, int failed, String errorMessage) {
+        public SpecializerResult(int created, int deleted, int failed, String errorMessage) {
+            this(created, deleted, failed, errorMessage, 0);
+        }
+
+        public SpecializerResult(int created, int deleted, int failed, String errorMessage, int skipped) {
             this.created = created;
+            this.deleted = deleted;
             this.failed = failed;
             this.errorMessage = errorMessage;
+            this.skipped = skipped;
         }
 
         public int getCreated() {
             return created;
         }
 
+        public int getDeleted() {
+            return deleted;
+        }
+
         public int getFailed() {
             return failed;
+        }
+
+        public int getSkipped() {
+            return skipped;
         }
 
         public String getErrorMessage() {
@@ -391,7 +563,7 @@ public class SpecializerService {
         }
 
         public boolean isSuccess() {
-            return failed == 0 && created > 0;
+            return failed == 0 && (created > 0 || skipped > 0);
         }
     }
 }
