@@ -29,7 +29,7 @@ src/main/java/com/jonbackhaus/specializer/
     └── SpecializerService.java     # Model manipulation logic (creates elements)
 
 src/main/resources/
-└── plugin.xml                       # MagicDraw plugin descriptor
+└── plugin.xml.template              # MagicDraw plugin descriptor (templated; built by build_dist.sh)
 ```
 
 **Key Classes:**
@@ -41,12 +41,27 @@ src/main/resources/
 - `SpecializerConfig`: Configuration POJO holding all wizard settings
 - `SpecializerService`: Performs model manipulation using MagicDraw API (SessionManager, ElementsFactory)
 
+## Gotchas
+
+- **System-scope dependencies:** All MagicDraw JARs use Maven `system` scope pointing to the local install at `md.path`. Builds fail if MagicDraw is not installed at `/Applications/MagicDraw 2024xR3`.
+- **Dual version maintenance:** Plugin version is hardcoded in both `pom.xml` (`<version>`) and `build_dist.sh` (`VERSION=`). Update both when bumping.
+- **No tests:** The project has no `src/test` directory. Validation is done by loading the plugin in MagicDraw.
+- **JAVA_HOME:** `build_dist.sh` sets `JAVA_HOME=/opt/homebrew/opt/openjdk@17` internally, but `mvn clean package` alone requires it on `PATH` or set in your environment.
+
 ## Distribution
 
 The plugin uses MagicDraw's Resource Manager format:
 
 - Plugin ID: `com.jonbackhaus.specializer`
 - Output: `dist/specializer-plugin-2024x-v{VERSION}.zip`
+
+## Installation
+
+After building with `./build_dist.sh`:
+1. Open MagicDraw → Help → Resource Manager
+2. Import → Import from File → select `dist/specializer-plugin-2024x-v{VERSION}.zip`
+
+Or manually copy `target/magicdraw-specializer-{VERSION}.jar` and generated `plugin.xml` to `<MagicDraw>/plugins/com.jonbackhaus.specializer/`.
 
 ## Landing the Plane (Session Completion)
 
