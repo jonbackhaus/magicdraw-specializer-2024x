@@ -8,7 +8,7 @@ set -e
 
 # Configuration
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17
-VERSION="1.0.0"
+VERSION="0.1.0"
 PLUGIN_ID="com.jonbackhaus.specializer"
 PLUGIN_NAME="Specializer"
 PROVIDER="Jon Backhaus"
